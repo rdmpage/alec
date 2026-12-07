@@ -513,18 +513,56 @@ function show_feed_errata(id) {
 }
 
 //----------------------------------------------------------------------------
+// Viz.js (Graphviz compiled to WebAssembly) only needs initialising once
+var viz_instance = null;
+function get_viz() {
+  if (!viz_instance) {
+	viz_instance = Viz.instance();
+  }
+  return viz_instance;
+}
+
+//----------------------------------------------------------------------------
 function show_history_graph(id) {
-  $.get('api_periodical_history.php?id=' +
-	id,
-	function(dot) {
-	  if (dot) {
-		var graph = Viz(dot, "svg", "dot");
-		var html = '<b>History</b><br/>';
-		html += graph;
-		$('#history').html(html);
-	  }
+  var container = $('#history');
+  container.html('<b>History</b><p class="grey-text">Loading journal history…</p>');
+
+  $.ajax({
+	url: 'api_periodical_history.php?id=' + id,
+	dataType: 'text',
+	timeout: 90000
+  }).done(function(dot) {
+	// the user may have moved to another record while we waited
+	if (!$.contains(document, container[0])) {
+	  return;
 	}
-  );
+	// nothing to show if the journal has no predecessors, successors or parts
+	if (!dot || dot.indexOf('->') === -1) {
+	  container.html('');
+	  return;
+	}
+	get_viz().then(function(viz) {
+	  // renderSVGElement throws if the DOT can't be laid out
+	  var svg = viz.renderSVGElement(dot);
+	  // let the SVG scale down to fit the column (GraphViz sets a viewBox)
+	  // but never larger than its natural size
+	  var natural = svg.getAttribute('width');
+	  svg.removeAttribute('width');
+	  svg.removeAttribute('height');
+	  $(svg).css({ 'width': '100%', 'max-width': natural, 'height': 'auto' });
+	  container.html('<b>History</b><div class="history-graph"></div>');
+	  container.find('.history-graph').append(svg);
+	}).catch(function(e) {
+	  console.log('History graph render failed', e);
+	  container.html('');
+	});
+  }).fail(function(xhr, status) {
+	if (!$.contains(document, container[0])) {
+	  return;
+	}
+	var msg = (status === 'timeout') ? 'Wikidata took too long to respond.' : (xhr.responseText || 'Could not load journal history.');
+	container.html('<b>History</b><p class="grey-text">' + $('<span>').text(msg).html() + '</p>');
+  });
 }
 
 //----------------------------------------------------------------------------

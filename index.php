@@ -219,7 +219,7 @@ function display_html_start($title = '', $meta = '', $script = '', $onload = '')
 		</script>
 		<script type="text/javascript" src="js/blame.js">
 		</script>
-		<script type="text/javascript" src="js/viz.js">
+		<script type="text/javascript" src="js/viz-global.js?v=3.31.0">
 		</script>
 
 <!-- templates -->
@@ -269,7 +269,7 @@ function display_html_start($title = '', $meta = '', $script = '', $onload = '')
 		</script>';
 		
 		
-	echo '<script src="main.js"></script>';
+	echo '<script src="main.js?v=' . filemtime(dirname(__FILE__) . '/main.js') . '"></script>';
 		
 		
 
